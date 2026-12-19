@@ -1,8 +1,9 @@
-#if DEDICATED
+#if DEDICATED || MAGNETAR
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using Sandbox.Engine.Multiplayer;
+using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Character;

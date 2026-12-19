@@ -1,4 +1,4 @@
-#if DEDICATED
+#if DEDICATED || MAGNETAR
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
