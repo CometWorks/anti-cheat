@@ -1,8 +1,9 @@
-#if DEDICATED
+#if DEDICATED || MAGNETAR
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using Sandbox.Engine.Multiplayer;
+using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Character;
@@ -185,7 +186,29 @@ internal static class AuthorityGuard
             return true;
 
         var character = SenderCharacter(out _);
-        return character != null && IsNear(character, source.Owner) && IsNear(character, destination);
+        return character != null && IsWithinReach(character, source.Owner) && IsWithinReach(character, destination);
+    }
+
+    // Matches the physical pass of the game's own access check (MyReplicableRightsValidator.GetAccess): a block is in
+    // reach when any grid of its logical group is, so every container conveyor-connected to a nearby one counts.
+    // The game's second pass (MyCharacterReplicable.CachedParentDependencies) is left out on purpose: it holds the
+    // grids reached through antenna relays, the remote transfers this guard is meant to refuse.
+    internal static bool IsWithinReach(MyEntity character, MyEntity target)
+    {
+        if (!(target is MyCubeBlock block) || block.CubeGrid == null)
+            return IsNear(character, target);
+
+        var group = MyCubeGridGroups.Static?.Logical.GetGroup(block.CubeGrid);
+        if (group == null)
+            return IsNear(character, block.CubeGrid);
+
+        foreach (var node in group.Nodes)
+        {
+            if (IsNear(character, node.NodeData))
+                return true;
+        }
+
+        return false;
     }
 
     internal static bool AllowProjectorBuild()

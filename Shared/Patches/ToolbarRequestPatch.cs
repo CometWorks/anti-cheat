@@ -1,4 +1,4 @@
-#if DEDICATED
+#if DEDICATED || MAGNETAR
 using HarmonyLib;
 using Sandbox.Engine.Multiplayer;
 using Sandbox.Game.Multiplayer;

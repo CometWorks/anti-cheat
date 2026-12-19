@@ -82,6 +82,19 @@ with the server side configuration, currently.
 - You can delete the projects you don't need. If you want only a single project,
   then move over what is in the Shared one, then you can delete Shared.
 
+- Guard server-only code in Shared with `#if DEDICATED || MAGNETAR`, never `#if DEDICATED`
+  alone. Magnetar compiles the plugin from source (the hub install) and defines `MAGNETAR`,
+  not `DEDICATED`; `DEDICATED` is only defined by `ServerPlugin.csproj` for the local IDE
+  build, so code guarded by it alone is silently dropped from the hub version.
+  The client is built by Pulsar (`PULSAR`), which defines neither, so it never sees that code.
+
+- `DEV_BUILD` is likewise only defined by the local builds. Neither Pulsar nor Magnetar
+  defines it, so `#if !DEV_BUILD` selects the loader-compiled branch on both loaders.
+
+- Magnetar compiles every `.cs` file in `ServerPlugin` and `Shared`, while the local build
+  only compiles the files listed in `Shared/Shared.projitems`: keep that list complete so
+  the local build checks the same code the hub ships.
+
 ### How to prevent the potential crash after game updates
 
 Please use the `EnsureCode` attribute on patch methods to safely skip loading the plugin

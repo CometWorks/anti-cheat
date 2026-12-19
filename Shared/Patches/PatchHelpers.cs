@@ -72,7 +72,7 @@ public static class PatchHelpers
         // called on each game update (tick).
         // For example:
         //MyPatch.Update();
-#if DEDICATED
+#if DEDICATED || MAGNETAR
         ValidationEnforcementPatch.Update();
 #endif
     }
