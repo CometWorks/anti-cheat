@@ -29,6 +29,13 @@ public static class ValidationEnforcementPatch
         if (config == null || !config.Enabled || !config.KickOnValidationFailure || !kick || clientId == 0 || clientId == Sync.ServerId)
             return;
 
+        // The game has already rejected and recorded the RPC. A cockpit can request
+        // head offsets from a seated client without grid control, and vending
+        // machines request their item lists as they load. Neither is a strike.
+        if (additionalInfo is "Kick, Controlled MyCockpit.SyncHeadOffsetToServer"
+            or "Kick, Access MyStoreBlock.GetStoreItems")
+            return;
+
         var now = DateTime.UtcNow;
         var windowSeconds = Math.Max(1, config.ValidationFailureWindowSeconds);
         if (!Failures.TryGetValue(clientId, out var failure) || (now - failure.First).TotalSeconds > windowSeconds)
@@ -51,7 +58,7 @@ public static class ValidationEnforcementPatch
             failure.Count,
             windowSeconds,
             additionalInfo ?? "unknown");
-        MyMultiplayer.Static?.KickClient(clientId);
+        ServerPlugin.ValidationKick.Send(clientId);
     }
 
     public static void Update()

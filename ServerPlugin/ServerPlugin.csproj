@@ -41,6 +41,11 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Text.Json" HintPath="$(MagnetarBin)\System.Text.Json.dll" Private="False" />
+  </ItemGroup>
+
   <!-- Dedicated Server assemblies. Only the assemblies actually shipped in
        DedicatedServer64 are referenced; the .NET facade assemblies (System.Runtime,
        System.Collections, System.Net.*, System.Xml.*, ...) are provided by the
