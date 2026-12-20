@@ -1,15 +1,14 @@
 #if DEDICATED || MAGNETAR
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using Sandbox.Engine.Multiplayer;
 using Sandbox.Game.Multiplayer;
 using Shared.Plugin;
+using VRage.Network;
 
 namespace Shared.Patches;
 
-[HarmonyPatch(typeof(MyMultiplayerServerBase), nameof(MyMultiplayerServerBase.ValidationFailed))]
-public static class ValidationEnforcementPatch
+internal static class ValidationEnforcement
 {
     private sealed class FailureWindow
     {
@@ -22,18 +21,25 @@ public static class ValidationEnforcementPatch
     private static readonly HashSet<ulong> Kicked = new HashSet<ulong>();
     private static readonly List<ulong> Expired = new List<ulong>();
 
-    [HarmonyPostfix]
-    private static void Postfix(ulong clientId, bool kick, string additionalInfo)
+    // The game also flags routine authority and replication failures as kickable.
+    // Only the guard that inspected the request can opt into counting a strike.
+    internal static bool Reject(string reason, bool countStrike = false)
+    {
+        if (MyEventContext.Current.IsLocallyInvoked || MyMultiplayer.Static is not MyMultiplayerServerBase server)
+            return false;
+
+        var clientId = MyEventContext.Current.Sender.Value;
+        server.ValidationFailed(clientId, countStrike, reason, false);
+        if (countStrike)
+            RecordStrike(clientId, reason);
+
+        return false;
+    }
+
+    private static void RecordStrike(ulong clientId, string reason)
     {
         var config = Common.Config;
-        if (config == null || !config.Enabled || !config.KickOnValidationFailure || !kick || clientId == 0 || clientId == Sync.ServerId)
-            return;
-
-        // The game has already rejected and recorded the RPC. A cockpit can request
-        // head offsets from a seated client without grid control, and vending
-        // machines request their item lists as they load. Neither is a strike.
-        if (additionalInfo is "Kick, Controlled MyCockpit.SyncHeadOffsetToServer"
-            or "Kick, Access MyStoreBlock.GetStoreItems")
+        if (config == null || !config.Enabled || !config.KickOnValidationFailure || clientId == 0 || clientId == Sync.ServerId)
             return;
 
         var now = DateTime.UtcNow;
@@ -48,16 +54,15 @@ public static class ValidationEnforcementPatch
         failure.Last = now;
 
         var threshold = Math.Max(1, config.ValidationFailuresBeforeKick);
-        if (failure.Count < threshold || Kicked.Contains(clientId))
+        if (failure.Count < threshold || !Kicked.Add(clientId))
             return;
 
-        Kicked.Add(clientId);
         Common.Logger?.Warning(
-            "Kicking {0}: {1} validation failures in {2}s. Last: {3}",
+            "Kicking {0}: {1} AntiCheat strikes in {2}s. Last: {3}",
             clientId,
             failure.Count,
             windowSeconds,
-            additionalInfo ?? "unknown");
+            reason);
         ServerPlugin.ValidationKick.Send(clientId);
     }
 

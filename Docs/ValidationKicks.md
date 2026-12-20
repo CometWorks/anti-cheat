@@ -1,16 +1,25 @@
 # Validation kicks
 
-Space Engineers rejects invalid requests before AntiCheat counts them. With
-`KickOnValidationFailure` enabled, the server counts kick-eligible failures per
-player. The default threshold is three in 30 seconds.
+As of 1.4.0, AntiCheat counts strikes only when its own request guard
+identifies one of the following conditions.
 
-Two exact validation messages neither advance nor reset that counter.
+- An inventory transfer or planner transfer specifies a negative amount.
+- An area build names a placing player different from the authenticated sender.
+- A toolbar request specifies a negative slot index with an otherwise valid request shape.
+- Camera settings or a 14-slot player color list contain NaN or infinity.
 
-- `Kick, Controlled MyCockpit.SyncHeadOffsetToServer` can occur when a seated player responds to a head position request without controlling the grid.
-- `Kick, Access MyStoreBlock.GetStoreItems` can occur when a vending machine loads. The validation message cannot distinguish automatic and manual list requests, so both are excluded.
+With `KickOnValidationFailure` enabled, `ValidationFailuresBeforeKick` sets
+the per-player threshold within `ValidationFailureWindowSeconds` on that
+server. The defaults are three strikes in 30 seconds. Disabling kicks leaves
+the request guards active.
 
-The game still rejects both requests. Buy, sell, ownership, distance and other
-checks are unchanged.
+The game can mark a validation failure as kickable during normal replication
+or mod initialization. AntiCheat never adds strikes from those reports,
+regardless of the message or frequency. This includes turret targets, block
+toggles, cockpit head sync and store queries. AntiCheat also rejects and records
+invalid floating-item pickups, ordinary authority failures and configured
+limit violations without adding strikes. These rejections neither advance
+nor reset the strike window. The game keeps its validation records in memory.
 
 Standalone servers kick locally. A node with `CLUSTER_GATEWAY_REGISTRY` set
 requests a punitive kick from the gateway so its cooldown applies across nodes.
