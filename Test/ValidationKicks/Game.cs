@@ -1,3 +1,20 @@
+namespace Sandbox
+{
+    public sealed class MySandboxGame
+    {
+        public static MySandboxGame Static { get; } = new();
+        private readonly System.Collections.Concurrent.BlockingCollection<Action> callbacks = new();
+        public void Invoke(Action action, string name) => callbacks.Add(action);
+
+        public void RunCallback()
+        {
+            if (!callbacks.TryTake(out var action, TimeSpan.FromSeconds(8)))
+                throw new TimeoutException("Missing game thread callback");
+            action();
+        }
+    }
+}
+
 // The game records a refused event before AntiCheat's real Harmony postfix runs.
 namespace Sandbox.Engine.Multiplayer
 {
@@ -23,6 +40,14 @@ namespace Sandbox.Game.Multiplayer
     public static class Sync
     {
         public const ulong ServerId = 1;
+        public static ClientCollection Clients { get; } = new();
+    }
+
+    public sealed class ClientCollection
+    {
+        private readonly Dictionary<ulong, object> sessions = new();
+        public void Connect(ulong id) => sessions[id] = new object();
+        public bool TryGetClient(ulong id, out object client) => sessions.TryGetValue(id, out client);
     }
 }
 
@@ -42,6 +67,12 @@ namespace Shared.Plugin
         public bool KickOnValidationFailure = true;
         public int ValidationFailureWindowSeconds = 30;
         public int ValidationFailuresBeforeKick = 3;
-        public void Warning(string text, params object[] data) => Console.WriteLine(text, data);
+        public void Info(string text, params object[] data) => Console.WriteLine(text, data);
+        public int Warnings;
+        public void Warning(string text, params object[] data)
+        {
+            Warnings++;
+            Console.WriteLine(text, data);
+        }
     }
 }

@@ -58,7 +58,7 @@ public static class ValidationEnforcementPatch
             failure.Count,
             windowSeconds,
             additionalInfo ?? "unknown");
-        MyMultiplayer.Static?.KickClient(clientId);
+        ServerPlugin.ValidationKick.Send(clientId);
     }
 
     public static void Update()
