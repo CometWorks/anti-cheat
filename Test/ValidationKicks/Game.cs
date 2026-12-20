@@ -15,7 +15,29 @@ namespace Sandbox
     }
 }
 
-// The game records a refused event before AntiCheat's real Harmony postfix runs.
+namespace VRage.Network
+{
+    public readonly record struct EndpointId(ulong Value);
+    public readonly record struct MyEventContext(EndpointId Sender, bool IsLocallyInvoked = false)
+    {
+        public static MyEventContext Current { get; set; }
+    }
+}
+
+namespace VRage.Game
+{
+    public class MyObjectBuilder_ToolbarItem { }
+}
+
+namespace Sandbox.Game.Screens.Helpers
+{
+    public static class MyToolbar
+    {
+        public const int DEF_SLOT_COUNT = 9;
+        public const int DEF_PAGE_COUNT = 9;
+    }
+}
+
 namespace Sandbox.Engine.Multiplayer
 {
     public sealed class MyMultiplayerServerBase
@@ -24,7 +46,7 @@ namespace Sandbox.Engine.Multiplayer
         public List<ulong> Kicks = new();
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        public void ValidationFailed(ulong clientId, bool kick, string additionalInfo) => Rejected++;
+        public void ValidationFailed(ulong clientId, bool kick, string additionalInfo, bool stackTrace = true) => Rejected++;
 
         public void KickClient(ulong id) => Kicks.Add(id);
     }
@@ -37,6 +59,15 @@ namespace Sandbox.Engine.Multiplayer
 
 namespace Sandbox.Game.Multiplayer
 {
+    public static class MyToolBarCollection
+    {
+        public static int Applied;
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static void OnClearSlotRequest(int index) => Applied++;
+        public static void OnChangeSlotItemRequest(int index) => Applied++;
+        public static void OnChangeSlotBuilderItemRequest(int index, VRage.Game.MyObjectBuilder_ToolbarItem itemBuilder) => Applied++;
+    }
+
     public static class Sync
     {
         public const ulong ServerId = 1;
@@ -64,6 +95,7 @@ namespace Shared.Plugin
     {
         public long Tick;
         public bool Enabled = true;
+        public bool RejectInvalidToolbarRequests = true;
         public bool KickOnValidationFailure = true;
         public int ValidationFailureWindowSeconds = 30;
         public int ValidationFailuresBeforeKick = 3;

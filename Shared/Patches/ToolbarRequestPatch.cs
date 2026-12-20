@@ -1,11 +1,9 @@
 #if DEDICATED || MAGNETAR
 using HarmonyLib;
-using Sandbox.Engine.Multiplayer;
 using Sandbox.Game.Multiplayer;
 using Sandbox.Game.Screens.Helpers;
 using Shared.Plugin;
 using VRage.Game;
-using VRage.Network;
 
 namespace Shared.Patches;
 
@@ -36,7 +34,7 @@ public static class ToolbarRequestPatch
             return true;
 
         if (itemBuilder == null)
-            return Reject("toolbar change builder slot with null item");
+            return ValidationEnforcement.Reject("toolbar change builder slot with null item");
 
         return IsValidIndex(index, "toolbar change builder slot");
     }
@@ -49,20 +47,12 @@ public static class ToolbarRequestPatch
         if (index >= 0 && index < MaxToolbarIndex)
             return true;
 
-        return Reject($"{reason} index {index}");
+        return ValidationEnforcement.Reject($"{reason} index {index}", countStrike: index < 0);
     }
 
     private static bool IsEnabled()
     {
         return Common.Config != null && Common.Config.Enabled && Common.Config.RejectInvalidToolbarRequests;
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 #endif

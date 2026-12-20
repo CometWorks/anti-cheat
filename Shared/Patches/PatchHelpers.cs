@@ -73,7 +73,7 @@ public static class PatchHelpers
         // For example:
         //MyPatch.Update();
 #if DEDICATED || MAGNETAR
-        ValidationEnforcementPatch.Update();
+        ValidationEnforcement.Update();
 #endif
     }
 }

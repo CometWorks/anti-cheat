@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
-using Sandbox.Engine.Multiplayer;
 using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
@@ -33,7 +32,7 @@ public static class FloatingObjectPickupGuardPatch
             AuthorityGuard.IsNear(character, item))
             return true;
 
-        return AuthorityGuard.Reject("invalid floating-item pickup request");
+        return ValidationEnforcement.Reject("invalid floating-item pickup request");
     }
 }
 
@@ -42,9 +41,11 @@ public static class InventoryPlannerTransferGuardPatch
 {
     private static bool Prefix(MyInventory __instance, long destinationOwnerId, int destInventoryIndex, MyFixedPoint? amount)
     {
-        return (!amount.HasValue || amount.Value >= MyFixedPoint.Zero) &&
-               AuthorityGuard.IsInventoryTransferAllowed(__instance, destinationOwnerId, destInventoryIndex) ||
-               AuthorityGuard.Reject("invalid inventory planner transfer request");
+        if (amount.HasValue && amount.Value < MyFixedPoint.Zero)
+            return ValidationEnforcement.Reject("negative inventory planner transfer amount", countStrike: AuthorityGuard.InventoryEnabled);
+
+        return AuthorityGuard.IsInventoryTransferAllowed(__instance, destinationOwnerId, destInventoryIndex) ||
+               ValidationEnforcement.Reject("invalid inventory planner transfer request");
     }
 }
 
@@ -53,8 +54,11 @@ public static class InventoryTransferGuardPatch
 {
     private static bool Prefix(MyInventory __instance, MyFixedPoint amount, long destinationOwnerId, byte destInventoryIndex)
     {
-        return amount >= MyFixedPoint.Zero && AuthorityGuard.IsInventoryTransferAllowed(__instance, destinationOwnerId, destInventoryIndex) ||
-               AuthorityGuard.Reject("invalid inventory transfer request");
+        if (amount < MyFixedPoint.Zero)
+            return ValidationEnforcement.Reject("negative inventory transfer amount", countStrike: AuthorityGuard.InventoryEnabled);
+
+        return AuthorityGuard.IsInventoryTransferAllowed(__instance, destinationOwnerId, destInventoryIndex) ||
+               ValidationEnforcement.Reject("invalid inventory transfer request");
     }
 }
 
@@ -68,12 +72,12 @@ public static class BuildBlocksAuthorityGuardPatch
 
         var character = AuthorityGuard.ValidateBuilder(builderEntityId, ownerId);
         if (character == null || locations == null || locations.Count == 0 || locations.Count > AuthorityGuard.MaxBuildBatch)
-            return AuthorityGuard.Reject("invalid block-build request authority or batch size");
+            return ValidationEnforcement.Reject("invalid block-build request authority or batch size");
 
         foreach (var location in locations)
         {
             if (location.Owner != ownerId || !AuthorityGuard.IsNear(character, __instance.GridIntegerToWorld(location.CenterPos)))
-                return AuthorityGuard.Reject("spoofed or remote block-build request");
+                return ValidationEnforcement.Reject("spoofed or remote block-build request");
         }
 
         return true;
@@ -88,10 +92,14 @@ public static class BuildAreaAuthorityGuardPatch
         if (!AuthorityGuard.BuildEnabled || AuthorityGuard.BypassBuildGuard)
             return true;
 
+        // The game sends Sync.MyId here, independent of character or grid ownership.
+        if (placingPlayer != MyEventContext.Current.Sender.Value)
+            return ValidationEnforcement.Reject("area-build placing player differs from sender", countStrike: true);
+
         var character = AuthorityGuard.ValidateBuilder(builderEntityId, ownerId);
         var count = area.BuildAreaSize.X * area.BuildAreaSize.Y * area.BuildAreaSize.Z;
-        if (character == null || placingPlayer != MyEventContext.Current.Sender.Value || count <= 0 || count > AuthorityGuard.MaxBuildBatch)
-            return AuthorityGuard.Reject("invalid area-build request authority or batch size");
+        if (character == null || count <= 0 || count > AuthorityGuard.MaxBuildBatch)
+            return ValidationEnforcement.Reject("invalid area-build request authority or batch size");
 
         var last = area.PosInGrid + new Vector3I(
             (area.BuildAreaSize.X - 1) * area.StepDelta.X,
@@ -100,7 +108,7 @@ public static class BuildAreaAuthorityGuardPatch
 
         return AuthorityGuard.IsNear(character, __instance.GridIntegerToWorld(area.PosInGrid)) &&
                AuthorityGuard.IsNear(character, __instance.GridIntegerToWorld(last)) ||
-               AuthorityGuard.Reject("remote area-build request");
+               ValidationEnforcement.Reject("remote area-build request");
     }
 }
 
@@ -116,15 +124,15 @@ public static class ProjectorBuildAuthorityGuardPatch
         var projectedBlock = __instance.ProjectedGrid?.GetCubeBlock(cubeBlockPosition);
         if (character == null || builtBy != owner || projectedBlock == null ||
             !AuthorityGuard.IsNear(character, projectedBlock.CubeGrid.GridIntegerToWorld(projectedBlock.Position)))
-            return AuthorityGuard.Reject("spoofed or remote projector-build request");
+            return ValidationEnforcement.Reject("spoofed or remote projector-build request");
 
         var relation = __instance.GetUserRelationToOwner(owner);
         if (relation != MyRelationsBetweenPlayerAndBlock.Owner &&
             relation != MyRelationsBetweenPlayerAndBlock.FactionShare &&
             relation != MyRelationsBetweenPlayerAndBlock.NoOwnership)
-            return AuthorityGuard.Reject("projector-build request without access");
+            return ValidationEnforcement.Reject("projector-build request without access");
 
-        return AuthorityGuard.AllowProjectorBuild() || AuthorityGuard.Reject("projector-build request rate exceeded");
+        return AuthorityGuard.AllowProjectorBuild() || ValidationEnforcement.Reject("projector-build request rate exceeded");
     }
 }
 
@@ -222,14 +230,6 @@ internal static class AuthorityGuard
         }
 
         return ++window.Count <= MaxProjectorBuildsPerSecond;
-    }
-
-    internal static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 #endif

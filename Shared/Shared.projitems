@@ -27,7 +27,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ToolbarExploitPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ToolbarRequestPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ToolExploitPatch.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Patches\ValidationEnforcementPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\ValidationEnforcement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Plugin\Common.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Plugin\ICommonPlugin.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\CodeChange.cs" />

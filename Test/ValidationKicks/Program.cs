@@ -9,6 +9,7 @@ using Sandbox.Engine.Multiplayer;
 using Sandbox.Game.Multiplayer;
 using Shared.Patches;
 using Shared.Plugin;
+using VRage.Network;
 
 static void Check(bool condition, string message)
 {
@@ -20,30 +21,71 @@ static void Check(bool condition, string message)
 Environment.SetEnvironmentVariable("CLUSTER_GATEWAY_REGISTRY", null);
 Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", null);
 Environment.SetEnvironmentVariable("CLUSTER_ADMIN_TOKEN", null);
-new Harmony("AntiCheat.ValidationKicks").CreateClassProcessor(typeof(ValidationEnforcementPatch)).Patch();
+new Harmony("AntiCheat.ValidationKicks").PatchAll(typeof(ValidationEnforcement).Assembly);
 var game = MyMultiplayer.Static;
-const string cockpit = "Kick, Controlled MyCockpit.SyncHeadOffsetToServer";
-const string store = "Kick, Access MyStoreBlock.GetStoreItems";
-const string light = "Kick, Access <IntensitySync>k__BackingField";
-const string enabled = "Kick, Ownership m_enabled";
 
-foreach (var failure in new[] { cockpit, cockpit, cockpit, store, store, light })
-    game.ValidationFailed(2, true, failure);
-Check(game.Rejected == 6 && game.Kicks.Count == 0, "automatic requests are still rejected without triggering a kick");
+void Strike(ulong id)
+{
+    MyEventContext.Current = new(new EndpointId(id));
+    MyToolBarCollection.OnClearSlotRequest(-1);
+}
 
-game.ValidationFailed(2, true, light);
-game.ValidationFailed(2, true, store);
-Check(game.Kicks.Count == 0, "a store query cannot supply the third strike");
-game.ValidationFailed(2, true, enabled);
-game.ValidationFailed(2, true, enabled);
-Check(game.Kicks.SequenceEqual([2UL]), "the two lighting failures and ownership failure still kick exactly once");
+void ReplayRoutineFailures(ulong id)
+{
+    MyEventContext.Current = new(new EndpointId(id));
+    string[] failures =
+    [
+        "Kick, Controlled MyCockpit.SyncHeadOffsetToServer",
+        "Kick, Access MyStoreBlock.GetStoreItems",
+        "Kick, Access <IntensitySync>k__BackingField",
+        "Kick, Ownership MyLargeTurretBase.SetTargetPosition",
+        "Kick, Ownership m_enabled",
+        "Kick, Access MyLargeTurretBase.SetTargetPosition",
+        "Kick, Access m_enabled",
+        "unrecognized game validation",
+        "toolbar clear slot index -1" // Matching text alone cannot supply evidence.
+    ];
+    var before = game.Rejected;
+    foreach (var failure in failures)
+        for (var i = 0; i < 3; i++)
+            game.ValidationFailed(id, true, failure);
 
-game.ValidationFailed(3, true, "Kick, Ownership MyCockpit.SyncHeadOffsetToServer");
-game.ValidationFailed(3, true, "Kick, Access MyStoreBlock.BuyItem");
-game.ValidationFailed(3, false, "Access MyStoreBlock.GetStoreItems");
-Check(game.Kicks.Count == 1, "non-punitive failures stay non-punitive");
-game.ValidationFailed(3, true, "Kick, Access MyStoreBlock.GetStoreItemsExtra");
-Check(game.Kicks.SequenceEqual([2UL, 3UL]), "other rights, purchases and similar names count normally");
+    for (var i = 0; i < 6; i++)
+        if (ValidationEnforcement.Reject("invalid floating-item pickup request"))
+            throw new Exception("Pickup guard allowed an invalid request");
+
+    MyToolBarCollection.OnClearSlotRequest(81);
+    Check(game.Rejected == before + failures.Length * 3 + 7 && MyToolBarCollection.Applied == 0,
+        "game refusals, pickup bursts and toolbar limits stay rejected and recorded");
+}
+
+ReplayRoutineFailures(2);
+Check(game.Kicks.Count == 0, "routine failures alone never kick");
+Strike(2);
+Strike(3);
+Strike(2);
+ReplayRoutineFailures(2);
+Check(game.Kicks.Count == 0, "routine failures cannot supply a strike, and players count separately");
+Strike(2);
+Strike(2);
+Check(game.Kicks.SequenceEqual([2UL]) && MyToolBarCollection.Applied == 0,
+    "three malformed requests still kick once across intervening routine rejections");
+
+Common.Config.KickOnValidationFailure = false;
+var rejected = game.Rejected;
+for (var i = 0; i < 3; i++)
+    Strike(3);
+Check(game.Kicks.Count == 1 && game.Rejected == rejected + 3, "disabling kicks leaves the guard active");
+Common.Config.KickOnValidationFailure = true;
+Common.Config.ValidationFailuresBeforeKick = 1;
+Strike(0);
+Strike(Sync.ServerId);
+MyEventContext.Current = new(new EndpointId(9), IsLocallyInvoked: true);
+MyToolBarCollection.OnClearSlotRequest(-1);
+Check(game.Kicks.Count == 1, "local events, zero and server IDs cannot trigger a kick");
+Strike(9);
+Check(game.Kicks.SequenceEqual([2UL, 9UL]), "the configured strike threshold still applies");
+Common.Config.ValidationFailuresBeforeKick = 3;
 
 var builder = WebApplication.CreateSlimBuilder();
 builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -71,21 +113,20 @@ Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", "test-node");
 void TriggerKick(ulong id)
 {
     Sync.Clients.Connect(id);
-    foreach (var failure in new[] { light, enabled, light, enabled })
-        game.ValidationFailed(id, true, failure);
+    for (var i = 0; i < 4; i++)
+        Strike(id);
 }
 
 game.Kicks.Clear();
 Sync.Clients.Connect(4);
 var warnings = Common.Logger.Warnings;
-foreach (var failure in new[] { cockpit, store, cockpit, store })
-    game.ValidationFailed(4, true, failure);
-game.ValidationFailed(4, true, light);
-game.ValidationFailed(4, true, enabled);
+Strike(4);
+Strike(4);
+ReplayRoutineFailures(4);
 Check(Common.Logger.Warnings == warnings && game.Kicks.Count == 0 && requests.IsEmpty,
-    "clustered clients keep the same two exclusions");
-game.ValidationFailed(4, true, light);
-game.ValidationFailed(4, true, enabled);
+    "routine failures cannot trigger a gateway kick");
+Strike(4);
+Strike(4);
 MySandboxGame.Static.RunCallback();
 var kick = requests.Single();
 Check(kick.Path == "/admin/v1/clients/4/kick" && kick.Auth == "Bearer test-token"
@@ -111,3 +152,6 @@ Check(requests.Count == 4 && requests.Select(r => r.Key).Distinct().Count() == 4
 Environment.SetEnvironmentVariable("CLUSTER_GATEWAY_REGISTRY", null);
 TriggerKick(8);
 Check(game.Kicks.SequenceEqual([5UL, 6UL, 8UL]), "a missing gateway address preserves local enforcement");
+
+MyToolBarCollection.OnClearSlotRequest(80);
+Check(MyToolBarCollection.Applied == 1, "valid toolbar requests still reach the game");

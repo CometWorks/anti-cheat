@@ -9,6 +9,7 @@
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../ServerPlugin/ValidationKick.cs" />
-    <Compile Include="../../Shared/Patches/ValidationEnforcementPatch.cs" />
+    <Compile Include="../../Shared/Patches/ValidationEnforcement.cs" />
+    <Compile Include="../../Shared/Patches/ToolbarRequestPatch.cs" />
   </ItemGroup>
 </Project>

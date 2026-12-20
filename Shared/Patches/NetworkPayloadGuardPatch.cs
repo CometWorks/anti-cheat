@@ -23,20 +23,12 @@ public static class BlockListGuardPatch
         if (count <= Math.Max(0, Common.Config.MaxSocialListEntries))
             return true;
 
-        return Reject($"block list too large: {count}");
+        return ValidationEnforcement.Reject($"block list too large: {count}");
     }
 
     private static bool IsEnabled()
     {
         return Common.Config != null && Common.Config.Enabled && Common.Config.RejectOversizedSocialLists && Common.Config.MaxSocialListEntries >= 0;
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 
@@ -52,15 +44,7 @@ public static class MutedPlayersGuardPatch
         if (count <= Common.Config.MaxSocialListEntries)
             return true;
 
-        return Reject($"muted player list too large: {count}");
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
+        return ValidationEnforcement.Reject($"muted player list too large: {count}");
     }
 }
 
@@ -79,24 +63,18 @@ public static class PlayerColorGuardPatch
             foreach (var color in newColors)
             {
                 if (!IsFinite(color.X) || !IsFinite(color.Y) || !IsFinite(color.Z))
-                    return Reject("invalid player color list values");
+                    return ValidationEnforcement.Reject("invalid player color list values", countStrike: true);
             }
 
             return true;
         }
 
-        return Reject($"invalid player color list size: {newColors?.Count ?? 0}");
+        return ValidationEnforcement.Reject($"invalid player color list size: {newColors?.Count ?? 0}");
     }
 
     private static bool IsFinite(float value)
     {
         return !float.IsNaN(value) && !float.IsInfinity(value);
-    }
-
-    private static bool Reject(string reason)
-    {
-        (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-        return false;
     }
 }
 
@@ -123,15 +101,7 @@ public static class KnownSectorGuardPatch
         if (count < Common.Config.MaxKnownSectorsPerClient)
             return true;
 
-        return Reject($"known sector list too large: {count}");
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
+        return ValidationEnforcement.Reject($"known sector list too large: {count}");
     }
 }
 
@@ -151,12 +121,14 @@ public static class CameraSettingsGuardPatch
         if (Common.Config == null || !Common.Config.Enabled || !Common.Config.RejectInvalidCameraSettings)
             return true;
 
-        if (IsFinite(distance) && distance >= 0.0 && distance <= MaxCameraDistance &&
-            IsFinite(headAngle.X) && IsFinite(headAngle.Y) &&
+        if (!IsFinite(distance) || !IsFinite(headAngle.X) || !IsFinite(headAngle.Y))
+            return ValidationEnforcement.Reject("non-finite camera settings", countStrike: true);
+
+        if (distance >= 0.0 && distance <= MaxCameraDistance &&
             Math.Abs(headAngle.X) <= MaxHeadAngle && Math.Abs(headAngle.Y) <= MaxHeadAngle)
             return true;
 
-        return Reject("invalid camera settings");
+        return ValidationEnforcement.Reject("invalid camera settings");
     }
 
     private static bool IsFinite(double value)
@@ -167,14 +139,6 @@ public static class CameraSettingsGuardPatch
     private static bool IsFinite(float value)
     {
         return !float.IsNaN(value) && !float.IsInfinity(value);
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 
@@ -249,20 +213,12 @@ internal static class GpsStringGuard
         if (length <= max)
             return true;
 
-        return Reject($"{reason} strings too large: {length}");
+        return ValidationEnforcement.Reject($"{reason} strings too large: {length}");
     }
 
     private static int GetLength(object msg, string fieldName)
     {
         return (AccessTools.Field(msg.GetType(), fieldName)?.GetValue(msg) as string)?.Length ?? 0;
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 
@@ -284,20 +240,12 @@ internal static class FactionStringGuard
         if (length <= max)
             return true;
 
-        return Reject($"{reason} strings too large: {length}");
+        return ValidationEnforcement.Reject($"{reason} strings too large: {length}");
     }
 
     private static int GetLength(object msg, string fieldName)
     {
         return (AccessTools.Field(msg.GetType(), fieldName)?.GetValue(msg) as string)?.Length ?? 0;
-    }
-
-    private static bool Reject(string reason)
-    {
-        if (!MyEventContext.Current.IsLocallyInvoked)
-            (MyMultiplayer.Static as MyMultiplayerServerBase)?.ValidationFailed(MyEventContext.Current.Sender.Value, true, reason, false);
-
-        return false;
     }
 }
 #endif
