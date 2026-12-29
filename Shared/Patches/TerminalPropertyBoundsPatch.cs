@@ -69,13 +69,12 @@ public static class TerminalPropertyBoundsPatch
             changed |= ClampProperty(block, "GyroPower", 0f, 1f);
         }
 
-        if (block is MyMotorStator)
+        if (block is MyMotorStator motor)
         {
             changed |= ClampSyncField(block, "TargetVelocity", -1000f, 1000f);
             changed |= ClampSyncField(block, "Torque", 0f, 1000000000f);
             changed |= ClampSyncField(block, "BrakingTorque", 0f, 1000000000f);
-            changed |= ClampProperty(block, "MinAngle", -360f, 361f);
-            changed |= ClampProperty(block, "MaxAngle", -360f, 361f);
+            changed |= ClampMotorAngles(motor);
             changed |= EnsureMinMaxProperties(block, "MinAngle", "MaxAngle");
         }
 
@@ -97,6 +96,36 @@ public static class TerminalPropertyBoundsPatch
             changed |= ClampProperty(block, "Height", -10f, 10f);
             changed |= ClampProperty(block, "MaxSteerAngle", -TwoPi, TwoPi);
             changed |= ClampProperty(block, "Strength", 0f, 1f);
+        }
+
+        return changed;
+    }
+
+    // MinAngle and MaxAngle are in degrees. The ranges match MyMotorStator.SetSafeAngles, which also
+    // stores a limit set beyond a full turn as infinity (unlimited) if the definition has no limit.
+    private static bool ClampMotorAngles(MyMotorStator motor)
+    {
+        const float tolerance = 0.01f; // The game stores radians, so degrees read back are rounded
+
+        var definition = motor.MotorDefinition;
+        var changed = false;
+
+        var min = motor.MinAngle;
+        var lowest = definition.MinAngleDeg ?? -361f;
+        var unlimited = float.IsNegativeInfinity(min) && !definition.MinAngleDeg.HasValue;
+        if (!unlimited && !(min >= lowest - tolerance && min <= 360f + tolerance))
+        {
+            motor.MinAngle = float.IsNaN(min) ? lowest : MathHelper.Clamp(min, lowest, 360f);
+            changed = true;
+        }
+
+        var max = motor.MaxAngle;
+        var highest = definition.MaxAngleDeg ?? 361f;
+        unlimited = float.IsPositiveInfinity(max) && !definition.MaxAngleDeg.HasValue;
+        if (!unlimited && !(max >= -360f - tolerance && max <= highest + tolerance))
+        {
+            motor.MaxAngle = float.IsNaN(max) ? highest : MathHelper.Clamp(max, -360f, highest);
+            changed = true;
         }
 
         return changed;
