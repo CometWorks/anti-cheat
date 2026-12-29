@@ -74,8 +74,8 @@ public static class TerminalPropertyBoundsPatch
             changed |= ClampSyncField(block, "TargetVelocity", -1000f, 1000f);
             changed |= ClampSyncField(block, "Torque", 0f, 1000000000f);
             changed |= ClampSyncField(block, "BrakingTorque", 0f, 1000000000f);
-            changed |= ClampProperty(block, "MinAngle", -TwoPi, TwoPi);
-            changed |= ClampProperty(block, "MaxAngle", -TwoPi, TwoPi);
+            changed |= ClampProperty(block, "MinAngle", -360f, 361f);
+            changed |= ClampProperty(block, "MaxAngle", -360f, 361f);
             changed |= EnsureMinMaxProperties(block, "MinAngle", "MaxAngle");
         }
 
