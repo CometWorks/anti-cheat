@@ -155,9 +155,9 @@ Please consider using [se-dev-skills](https://github.com/viktor-ferenczi/se-dev-
 
 ### Publishing your plugin
 
-- Register **client** plugins into [PluginHub](https://github.com/StarCpt/PluginHub/),
+- Register **client** plugins into [Pulsar Hub](https://github.com/StarCpt/PluginHub/),
   so they become available in Pulsar.
-- Register **server** plugins into [MagnetarHub](https://github.com/viktor-ferenczi/MagnetarHub),
+- Register **server** plugins into [Magnetar Hub](https://github.com/viktor-ferenczi/MagnetarHub),
   so they become available in Magnetar.
 
 ### Communication
@@ -170,5 +170,5 @@ Please consider using [se-dev-skills](https://github.com/viktor-ferenczi/se-dev-
 
 - Always consider finding a new maintainer, ask around at least once.
 - If you ever abandon the project, then make it clear on its GitHub page.
-- Abandoned projects should be made hidden on PluginHub and MagnetarHub.
+- Abandoned projects should be made hidden on Pulsar Hub and Magnetar Hub.
 - Keep the code available on GitHub, so it can be forked and continued by others.
